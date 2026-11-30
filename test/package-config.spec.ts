@@ -41,6 +41,14 @@ describe("package configuration", () => {
     expect(hideZeroTokenConfig.type).toBe("boolean");
   });
 
+  it("polls usage while focused on a one-minute default", () => {
+    const pollIntervalConfig = packageJson.contributes.configuration.properties["cursorUsage.pollInterval"];
+
+    expect(pollIntervalConfig.default).toBe(1);
+    expect(pollIntervalConfig.enum).toEqual([1, 5, 10, 30, 60]);
+    expect(pollIntervalConfig.description).toContain("while the Cursor window is focused");
+  });
+
   it("exposes a setting for quota-aware event display", () => {
     const quotaAwareConfig = packageJson.contributes.configuration.properties["cursorUsage.quotaAwareEventDisplay"];
 

@@ -35,10 +35,11 @@ import {
   formatStatusBarUsageText,
 } from "./usage-display";
 import { mergeNewestEvents } from "./usage-events";
+import { remainingPollWaitMs, shouldFetchOnWindowFocus } from "./poll-schedule";
 
 let statusBarItem: vscode.StatusBarItem;
 let outputChannel: vscode.OutputChannel;
-let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+let pollTimer: ReturnType<typeof setTimeout> | undefined;
 let lastData: UsagePayload | null = null;
 let lastError: string | null = null;
 let lastFetchTime = 0;
@@ -51,8 +52,6 @@ let lastEvents: UsageEvent[] | null = null;
 let lastDailySpend: DailySpendRow[] | null = null;
 const EVENTS_LATEST_RETRY_MS = 1_500;
 
-const DEBOUNCE_MS = 30_000;
-
 function log(msg: string) {
   const ts = new Date().toISOString().slice(11, 19);
   outputChannel.appendLine(`[${ts}] ${msg}`);
@@ -63,7 +62,7 @@ function getConfig() {
   const modelBreakdownSortBy = cfg.get<ModelBreakdownSortBy>("modelBreakdownSortBy", "tokens");
   const modelBreakdownSortOrder = cfg.get<SortOrder>("modelBreakdownSortOrder", "desc");
   return {
-    pollInterval: cfg.get<number>("pollInterval", 5),
+    pollInterval: cfg.get<number>("pollInterval", 1),
     minimalMode: cfg.get<boolean>("minimalMode", false),
     usageDuration: cfg.get<string>("usageDuration", "billingCycle"),
     modelBreakdownSortBy,
@@ -77,20 +76,36 @@ function getCooldownMs(): number {
   return getConfig().pollInterval * 60_000;
 }
 
-function scheduleRefresh() {
-  if (debounceTimer) clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(() => {
-    debounceTimer = undefined;
-    if (Date.now() - lastFetchTime >= getCooldownMs()) {
-      updateUsage();
-    }
-  }, DEBOUNCE_MS);
+function clearPollTimer() {
+  if (pollTimer) {
+    clearTimeout(pollTimer);
+    pollTimer = undefined;
+  }
+}
+
+function scheduleNextPoll() {
+  clearPollTimer();
+  if (!vscode.window.state.focused) return;
+  const intervalMs = getCooldownMs();
+  if (intervalMs <= 0) return;
+  const waitMs = remainingPollWaitMs(Date.now(), lastFetchTime, intervalMs);
+  pollTimer = setTimeout(() => {
+    pollTimer = undefined;
+    if (!vscode.window.state.focused) return;
+    void updateUsage();
+  }, waitMs);
 }
 
 function refreshOnFocus(state: vscode.WindowState) {
-  if (state.focused && Date.now() - lastFetchTime >= getCooldownMs()) {
-    updateUsage();
+  if (!state.focused) {
+    clearPollTimer();
+    return;
   }
+  if (shouldFetchOnWindowFocus(true, Date.now(), lastFetchTime, getCooldownMs())) {
+    void updateUsage();
+    return;
+  }
+  scheduleNextPoll();
 }
 
 function formatResetDate(iso: string): string {
@@ -404,6 +419,7 @@ async function updateUsage(opts: { force?: boolean } = {}): Promise<void> {
     if (usageInFlight === run) usageInFlight = null;
   });
   await run;
+  scheduleNextPoll();
   const events = syncEventsInBackground({ retryLatest: force });
   if (force) await events.firstPage;
   else void events.done;
@@ -492,6 +508,9 @@ export function activate(context: vscode.ExtensionContext) {
   });
 
   const configListener = vscode.workspace.onDidChangeConfiguration((e) => {
+    if (e.affectsConfiguration("cursorUsage.pollInterval")) {
+      scheduleNextPoll();
+    }
     if (
       lastData
       && (e.affectsConfiguration("cursorUsage.minimalMode")
@@ -506,12 +525,6 @@ export function activate(context: vscode.ExtensionContext) {
     }
   });
 
-  const docChangeListener = vscode.workspace.onDidChangeTextDocument((e) => {
-    if (e.document.uri.scheme === "file") {
-      scheduleRefresh();
-    }
-  });
-
   const focusListener = vscode.window.onDidChangeWindowState(refreshOnFocus);
 
   const themeListener = vscode.window.onDidChangeActiveColorTheme(() => {
@@ -520,17 +533,15 @@ export function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(
     statusBarItem, showDetailsCmd, refreshCmd, openDurationSettingCmd, openDashboardCmd,
-    configListener, docChangeListener, focusListener, themeListener,
+    configListener, focusListener, themeListener,
     outputChannel,
+    { dispose: clearPollTimer },
   );
 
   log("Extension activated, fetching initial usage...");
-  updateUsage();
+  void updateUsage();
 }
 
 export function deactivate() {
-  if (debounceTimer) {
-    clearTimeout(debounceTimer);
-    debounceTimer = undefined;
-  }
+  clearPollTimer();
 }

@@ -1,6 +1,6 @@
 {
   "name": "cursor-usage",
-  "version": "0.5.25",
+  "version": "0.5.26",
   "repository": {
     "type": "git",
     "url": "https://github.com/wrick17/cursor-metrics"
@@ -38,7 +38,7 @@
       "properties": {
         "cursorUsage.pollInterval": {
           "type": "number",
-          "default": 5,
+          "default": 1,
           "enum": [
             1,
             5,
@@ -47,13 +47,13 @@
             60
           ],
           "enumDescriptions": [
-            "Every 1 minute",
-            "Every 5 minutes",
-            "Every 10 minutes",
-            "Every half hour",
-            "Every hour"
+            "Every 1 minute while focused",
+            "Every 5 minutes while focused",
+            "Every 10 minutes while focused",
+            "Every half hour while focused",
+            "Every hour while focused"
           ],
-          "description": "How often to refresh usage data (in minutes)"
+          "description": "How often to refresh usage data while the Cursor window is focused (in minutes)"
         },
         "cursorUsage.minimalMode": {
           "type": "boolean",

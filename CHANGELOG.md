@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.5.26] - 2026-11-30
+
+### Changed
+- Refresh usage on `cursorUsage.pollInterval` while the Cursor window is focused, instead of waiting for file edits. Default interval is 1 minute. Unfocused windows do not poll. Clicking the status bar still force-refreshes.
+
 ## [0.5.25] - 2026-11-19
 
 ### Changed
