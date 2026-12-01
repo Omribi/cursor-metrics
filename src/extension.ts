@@ -30,6 +30,7 @@ import {
   OPEN_DURATION_SETTING_COMMAND,
 } from "./tooltip";
 import {
+  accountUsesRequestQuota,
   formatIncludedUsage,
   formatMinimalStatusBarUsageText,
   formatStatusBarUsageText,
@@ -186,6 +187,7 @@ type OnDemandUsage = UsagePayload["onDemand"];
 function buildModelBreakdownTableMarkdown(
   rows: Array<{ model: string; totalTokens: number; requests: number; spendCents: number }>,
   tableWidth: number,
+  showRequests: boolean,
 ): string {
   if (rows.length === 0) {
     return "*No usage in this period*\n\n";
@@ -194,21 +196,26 @@ function buildModelBreakdownTableMarkdown(
   const lines = [
     `<table width="${tableWidth}" cellspacing="0" cellpadding="0">`,
     `  <tr>`,
-    `    <th align="left" width="45%">Model</th>`,
-    `    <th align="right" width="15%">Requests</th>`,
-    `    <th align="right" width="20%">Tokens</th>`,
-    `    <th align="right" width="20%">Spend</th>`,
+    showRequests
+      ? `    <th align="left" width="45%">Model</th><th align="right" width="15%">Requests</th><th align="right" width="20%">Tokens</th><th align="right" width="20%">Spend</th>`
+      : `    <th align="left" width="50%">Model</th><th align="right" width="25%">Tokens</th><th align="right" width="25%">Spend</th>`,
     `  </tr>`,
   ];
 
   for (const row of rows) {
     lines.push(
-      `  <tr>` +
-      `<td align="left">${escapeHtml(row.model)}</td>` +
-      `<td align="right">${Math.round(row.requests)}</td>` +
-      `<td align="right">${formatTokens(row.totalTokens)}</td>` +
-      `<td align="right">${formatDollarsFromCents(row.spendCents)}</td>` +
-      `</tr>`,
+      showRequests
+        ? `  <tr>` +
+          `<td align="left">${escapeHtml(row.model)}</td>` +
+          `<td align="right">${Math.round(row.requests)}</td>` +
+          `<td align="right">${formatTokens(row.totalTokens)}</td>` +
+          `<td align="right">${formatDollarsFromCents(row.spendCents)}</td>` +
+          `</tr>`
+        : `  <tr>` +
+          `<td align="left">${escapeHtml(row.model)}</td>` +
+          `<td align="right">${formatTokens(row.totalTokens)}</td>` +
+          `<td align="right">${formatDollarsFromCents(row.spendCents)}</td>` +
+          `</tr>`,
     );
   }
 
@@ -240,33 +247,33 @@ function updateStatusBar(data: UsagePayload) {
 
   const barW = 150;
   let md = `### $(pulse) Cursor Usage\n\n`;
-  md += buildUsageOverviewMarkdown(
-    { includedRequests, onDemand, poolUsage: data.poolUsage, includedMetric: data.includedMetric },
-    {
-      markdown: (ratio) => progressBarMarkdown(ratio, barW),
-      html: (ratio) => progressBarHtml(ratio, barW),
-      divider: () => summaryDividerHtml(),
-    },
-  );
+  md += buildUsageOverviewMarkdown(data, {
+    markdown: (ratio) => progressBarMarkdown(ratio, barW),
+    html: (ratio) => progressBarHtml(ratio, barW),
+    divider: () => summaryDividerHtml(),
+  });
   md += `\n`;
 
   if (lastEvents && lastEvents.length > 0) {
     const config = getConfig();
     const usageDuration: UsageDuration = resolveConfiguredUsageDuration(config.usageDuration, Boolean(data.resetsAt));
+    const showRequests = accountUsesRequestQuota(data);
+    const sortBy: ModelBreakdownSortBy =
+      !showRequests && config.modelBreakdownSortBy === "requests" ? "tokens" : config.modelBreakdownSortBy;
     const models = aggregateByModel(
       lastEvents,
       lastDailySpend ?? [],
       usageDuration,
       data.resetsAt,
       Date.now(),
-      config.modelBreakdownSortBy,
+      sortBy,
       config.modelBreakdownSortOrder,
     );
     const filteredModels = filterZeroTokenModels(models, config.excludeZeroTokenModels);
     md += `<hr>\n\n`;
     md += buildUsageByModelHeadingMarkdown(usageDuration);
     const modelTableWidth = barW * 2 + 2;
-    md += buildModelBreakdownTableMarkdown(filteredModels, modelTableWidth);
+    md += buildModelBreakdownTableMarkdown(filteredModels, modelTableWidth, showRequests);
   }
 
   if (data.resetsAt) {

@@ -201,7 +201,7 @@ export class DashboardPanel {
           <thead>
             <tr>
               <th data-sort="model" class="sortable">Model</th>
-              <th data-sort="requests" class="sortable num">Requests</th>
+              <th data-sort="requests" class="sortable num col-requests">Requests</th>
               <th data-sort="totalTokens" class="sortable num">Tokens</th>
               <th data-sort="spendCents" class="sortable num">Spend</th>
             </tr>
@@ -238,7 +238,7 @@ export class DashboardPanel {
               <th data-sort="kind" class="sortable">Type</th>
               <th data-sort="model" class="sortable">Model</th>
               <th data-sort="totalTokens" class="sortable num">Tokens</th>
-              <th data-sort="requests" class="sortable num">Requests</th>
+              <th data-sort="requests" class="sortable num col-requests">Requests</th>
               <th data-sort="spendCents" class="sortable num">Spend</th>
             </tr>
           </thead>

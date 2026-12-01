@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.5.28] - 2026-12-01
+
+### Changed
+- Hide the Requests column, chart metric, CSV field, and tooltip column on spend-based and Auto/API pool plans. Request counts only still mean something on leftover request-quota licenses; current usage-summary accounts (including enterprise dollar pools) no longer consume requests, and the events API often omits them so the table was showing a fallback of 1 per event.
+
+## [0.5.27] - 2026-12-01
+
+### Fixed
+- Stop throwing `includedRequests is not defined` after a successful usage fetch. The status-bar tooltip used object-shorthand names that were never declared, which put a red error banner on the dashboard even though the usage API data was valid.
+
 ## [0.5.26] - 2026-11-30
 
 ### Changed

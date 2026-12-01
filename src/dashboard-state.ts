@@ -1,6 +1,7 @@
 import type { DailySpendRow, UsageEvent, UsagePayload } from "./cursor-api";
 import { countIncludedSpend as includedSpendCountsTowardUsage } from "./event-spend";
 import { getDurationCutoff, type UsageDuration } from "./model-breakdown";
+import { accountUsesRequestQuota } from "./usage-display";
 
 export type ChartMetric = "spend" | "tokens" | "requests";
 export type UsageFilter = "all" | "included" | "ondemand";
@@ -24,6 +25,7 @@ export type DashboardState = {
   isTeamMember: boolean;
   quotaAwareEventDisplay: boolean;
   countIncludedSpend: boolean;
+  showRequests: boolean;
   error: string | null;
 };
 
@@ -77,6 +79,7 @@ export function buildDashboardState(
     isTeamMember,
     quotaAwareEventDisplay,
     countIncludedSpend: includedSpendCountsTowardUsage(data?.includedMetric, quotaAwareEventDisplay),
+    showRequests: accountUsesRequestQuota(data),
     error,
   };
 }

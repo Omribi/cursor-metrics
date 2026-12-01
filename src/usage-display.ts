@@ -34,6 +34,20 @@ function hasIncludedUsage(data: Pick<UsagePayload, "includedRequests">): boolean
   return data.includedRequests.limit > 0 || data.includedRequests.used > 0;
 }
 
+/**
+ * Request columns are only meaningful on leftover request-quota licenses.
+ * Current usage-summary accounts bill in cents or Auto/API pools, and the
+ * events API often omits request costs (the parser then falls back to 1).
+ */
+export function accountUsesRequestQuota(
+  data: Pick<UsagePayload, "includedMetric" | "poolUsage"> | null | undefined,
+): boolean {
+  if (!data) return false;
+  if (data.includedMetric === "cents") return false;
+  if (data.poolUsage) return false;
+  return true;
+}
+
 export function formatStatusBarUsageText(data: UsagePayload): string {
   const parts: string[] = [];
 

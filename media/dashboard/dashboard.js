@@ -599,7 +599,7 @@
           '<td><span class="kind-badge kind-' + e.kind.replace(/[^A-Za-z]/g, "") + '">' + e.kind + "</span></td>" +
           "<td>" + escapeHtml(e.model) + maxBadge + "</td>" +
           '<td class="num">' + formatTokens(e.totalTokens || 0) + "</td>" +
-          '<td class="num">' + eventRequestsText(e) + "</td>" +
+          '<td class="num col-requests">' + eventRequestsText(e) + "</td>" +
           '<td class="num">' + eventSpendText(e) + "</td>" +
         "</tr>";
       }).join("");
@@ -677,7 +677,7 @@
       const rowStyle = 'background:' + tintColor(color, 0.10) + ';box-shadow:inset 3px 0 0 ' + color + ';';
       return '<tr style="' + rowStyle + '">' +
         '<td>' + escapeHtml(r.model) + '</td>' +
-        '<td class="num">' + formatRequests(r.requests) + '</td>' +
+        '<td class="num col-requests">' + formatRequests(r.requests) + '</td>' +
         '<td class="num">' + formatTokens(r.totalTokens) + '</td>' +
         '<td class="num">' + formatSpendDollars(r.spendCents / 100) + '</td>' +
       '</tr>';
@@ -686,24 +686,30 @@
 
   function exportCsv() {
     const events = getSortedEvents();
-    const header = ["Date", "Type", "Model", "MaxMode", "Tokens", "Requests", "SpendUSD"];
+    const showRequests = showsRequests();
+    const header = showRequests
+      ? ["Date", "Type", "Model", "MaxMode", "Tokens", "Requests", "SpendUSD"]
+      : ["Date", "Type", "Model", "MaxMode", "Tokens", "SpendUSD"];
     const lines = [header.join(",")];
     for (const e of events) {
       const ts = toMillis(e.timestamp);
       const dateStr = Number.isFinite(ts) ? new Date(ts).toISOString() : "";
       const spendUsd = eventSpendDollars(e);
+      const spendCell = state && state.quotaAwareEventDisplay && !countsIncludedSpend() && !isOnDemandEvent(e)
+        ? ""
+        : spendUsd ? spendUsd.toFixed(4) : "";
       const row = [
         dateStr,
         e.kind,
         e.model,
         e.maxMode ? "true" : "false",
         e.totalTokens || 0,
-        state && state.quotaAwareEventDisplay && !isIncludedEvent(e) ? "" : (e.requests || 0),
-        state && state.quotaAwareEventDisplay && !countsIncludedSpend() && !isOnDemandEvent(e)
-          ? ""
-          : spendUsd ? spendUsd.toFixed(4) : "",
-      ].map(csvCell).join(",");
-      lines.push(row);
+      ];
+      if (showRequests) {
+        row.push(state && state.quotaAwareEventDisplay && !isIncludedEvent(e) ? "" : (e.requests || 0));
+      }
+      row.push(spendCell);
+      lines.push(row.map(csvCell).join(","));
     }
     const csv = lines.join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -724,10 +730,38 @@
     return safe;
   }
 
-  function applyTeamMemberConstraints() {
-    // Spend now derives from per-event chargedCents and is available for both solo and team users.
+  function showsRequests() {
+    return Boolean(state && state.showRequests);
+  }
+
+  function applyMetricOptions() {
     const spendOpt = ui.metricFilter.querySelector('option[value="spend"]');
     if (spendOpt) spendOpt.disabled = false;
+
+    const show = showsRequests();
+    const requestOpt = ui.metricFilter.querySelector('option[value="requests"]');
+    if (requestOpt) {
+      requestOpt.hidden = !show;
+      requestOpt.disabled = !show;
+    }
+    document.body.classList.toggle("hide-requests", !show);
+
+    let persist = false;
+    if (!show && local.metric === "requests") {
+      local.metric = "tokens";
+      persist = true;
+    }
+    if (!show && local.sortKey === "requests") {
+      local.sortKey = "timestamp";
+      local.sortOrder = "desc";
+      persist = true;
+    }
+    if (!show && local.breakdownSortKey === "requests") {
+      local.breakdownSortKey = "totalTokens";
+      local.breakdownSortOrder = "desc";
+      persist = true;
+    }
+    if (persist) persistLocal();
   }
 
   function showError(msg) {
@@ -743,9 +777,9 @@
     if (!state) return;
     applySectionState();
     setActiveRangeButton();
+    applyMetricOptions();
     ui.usageFilter.value = local.usageFilter;
     ui.metricFilter.value = local.metric;
-    applyTeamMemberConstraints();
     renderSummaryCards();
     renderChart();
     renderBreakdown();

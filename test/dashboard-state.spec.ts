@@ -33,8 +33,22 @@ describe("buildDashboardState", () => {
     expect(state.isTeamMember).toBeTrue();
     expect(state.quotaAwareEventDisplay).toBeTrue();
     expect(state.countIncludedSpend).toBeFalse();
+    expect(state.showRequests).toBeTrue();
     expect(state.error).toBeNull();
     expect(state.resetsAt).toBeNull();
+  });
+
+  it("hides request columns when included usage is billed in cents", () => {
+    const state = buildDashboardState(
+      { ...sampleData, includedMetric: "cents" },
+      sampleEvents,
+      [],
+      false,
+      null,
+      now,
+    );
+    expect(state.showRequests).toBeFalse();
+    expect(state.countIncludedSpend).toBeTrue();
   });
 
   it("propagates resetsAt from data", () => {
@@ -48,6 +62,7 @@ describe("buildDashboardState", () => {
     const state = buildDashboardState(null, [], [], false, "boom", now);
     expect(state.data).toBeNull();
     expect(state.error).toBe("boom");
+    expect(state.showRequests).toBeFalse();
   });
 });
 

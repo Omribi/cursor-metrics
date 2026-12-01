@@ -60,6 +60,7 @@ h2 { font-size: 13px; margin: 0; font-weight: 500; letter-spacing: -0.005em; }
 .small { font-size: 11px; }
 .hidden { display: none !important; }
 .num { text-align: right; }
+body.hide-requests .col-requests { display: none; }
 
 button {
   background: transparent;
